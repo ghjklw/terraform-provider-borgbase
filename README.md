@@ -4,7 +4,7 @@
 
 This is a Terraform provider for [BorgBase](https://www.borgbase.com). It can currently be used to manage SSH keys and Borg repositories. Managing Restic repositories will be supported in a future version.
 
-This provider is available on the [Terraform registry](https://registry.terraform.io/providers/gjabell/borgbase).
+This is a maintained fork of [gjabell/terraform-provider-borgbase](https://github.com/gjabell/terraform-provider-borgbase), intended to restore compatibility with the current BorgBase API. Releases are published here as signed provider packages for OpenTofu. The provider address is `registry.opentofu.org/ghjklw/borgbase` once registered.
 
 ## Getting started
 
@@ -16,20 +16,18 @@ Once you have an API key, create a `main.tf` with the following settings:
 terraform {
   required_providers {
     borgbase = {
-      source  = "gjabell/borgbase"
-      version = "0.1.0"
+      source  = "registry.opentofu.org/ghjklw/borgbase"
+      version = "0.2.0"
     }
   }
 }
 
-provider "borgbase" {
-	api_token = "your token here"
-}
+provider "borgbase" {}
 ```
 
 You can also set the token via the `BORGBASE_API_TOKEN` environment variable.
 
-Now run `terraform init` to initialize the Terraform project and provider.
+After registry registration, run `tofu init` to initialize the Terraform project and provider.
 
 ### Creating an SSH key
 
@@ -74,14 +72,14 @@ You can also import an existing repository using:
 $ terraform import borgbase_borg_repo.test "repository name in borgbase"
 ```
 
-See the [documentation](https://registry.terraform.io/providers/gjabell/borgbase/latest/docs/resources/borg_repo#schema) for a full list of available repository options.
+See the [documentation](docs/resources/borg_repo.md) for a full list of available repository options.
 
 ## Contributing
 
 Clone the project and build:
 
 ```shell
-$ git clone https://github.com/gjabell/terraform-provider-borgbase
+$ git clone https://github.com/ghjklw/terraform-provider-borgbase
 $ cd terraform-provider-borgbase
 $ make
 ```
@@ -94,3 +92,11 @@ $ make testacc
 ```
 
 To build the docs after changing one of the examples, run `make docs`.
+
+## Releases
+
+Publish a new immutable semantic version from reviewed main (first release: `v0.2.0`). The tag-triggered release workflow runs offline tests, then uses the existing GoReleaser configuration to publish provider ZIPs, the protocol manifest and GPG-signed SHA256 checksums. No BorgBase API token is needed.
+
+One-time setup: configure the repository Actions secrets `GPG_PRIVATE_KEY` (armored dedicated release signing key) and `GPG_PASSPHRASE` (if protected). Never commit the private key. Submit the public signing key and repository `ghjklw/terraform-provider-borgbase` using the [OpenTofu registry submission forms](https://github.com/opentofu/registry/issues/new/choose). Once the signed release is indexed, pin the version and commit the consumer's OpenTofu dependency lock file.
+
+Do not reuse the upstream provider address or replace an existing release. Existing state using `gjabell/borgbase` requires a reviewed provider-address migration before apply.

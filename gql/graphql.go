@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"sort"
 	"strings"
 )
 
@@ -19,8 +20,8 @@ var (
 )
 
 type request struct {
-	Query     string `json:"query"`
-	Variables string `json:"variables"`
+	Query     string                 `json:"query"`
+	Variables map[string]interface{} `json:"variables"`
 }
 
 type response struct {
@@ -181,7 +182,15 @@ func generateQuery(operation OperationType,
 ) (string, error) {
 	var variables, arguments []string
 
-	for name, arg := range args {
+	// Sort argument names so the generated query is deterministic.
+	names := make([]string, 0, len(args))
+	for name := range args {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		arg := args[name]
 		t, err := getGraphqlType(arg.Value(), arg.Required())
 		if err != nil {
 			return "", fmt.Errorf("failed to convert field %s: %w", name, err)
@@ -192,6 +201,9 @@ func generateQuery(operation OperationType,
 		arguments = append(arguments, fmt.Sprintf("%s: $%s", name, name))
 	}
 	fields := generateFields(schema)
+	if len(args) == 0 {
+		return fmt.Sprintf("%s %s { %s { %s } }", operation, name, name, fields), nil
+	}
 
 	return fmt.Sprintf("%s %s(%s) { %s(%s) { %s } }",
 		operation,
@@ -219,13 +231,9 @@ func Execute(client *http.Client,
 		_args[key] = arg.Value()
 	}
 
-	variables, err := json.Marshal(_args)
-	if err != nil {
-		return fmt.Errorf("failed to marshal graphql arguments: %w", err)
-	}
-
-	data, err := json.Marshal(&request{
-		Query: query, Variables: string(variables)})
+	// The API requires "variables" to be a JSON object (a JSON-encoded string
+	// is rejected with HTTP 400).
+	data, err := json.Marshal(&request{Query: query, Variables: _args})
 	if err != nil {
 		return fmt.Errorf("failed to marshal graphql query: %w", err)
 	}
@@ -241,14 +249,15 @@ func Execute(client *http.Client,
 		return err
 	}
 
+	defer res.Body.Close()
+
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
 
-	if res.StatusCode >= http.StatusInternalServerError {
-		return fmt.Errorf("expected status 200, got %d: %s", res.StatusCode, body)
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("expected status 200, got %d: %s", res.StatusCode, strings.TrimSpace(string(body)))
 	}
 
 	var wrapper response
@@ -260,8 +269,8 @@ func Execute(client *http.Client,
 	}
 
 	payload, ok := wrapper.Data[name]
-	if !ok {
-		return nil
+	if !ok || bytes.Equal(bytes.TrimSpace(payload), []byte("null")) {
+		return fmt.Errorf("GraphQL response missing payload for %s", name)
 	}
 
 	if err := json.Unmarshal(payload, schema); err != nil {
