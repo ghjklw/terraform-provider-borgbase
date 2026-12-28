@@ -1,6 +1,10 @@
 package gql
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
 
 func TestGenerateQueryIsDeterministic(t *testing.T) {
 	type payload struct {
@@ -20,6 +24,35 @@ func TestGenerateQueryIsDeterministic(t *testing.T) {
 		}
 		if got != want {
 			t.Fatalf("got %q want %q", got, want)
+		}
+	}
+}
+
+func TestGenerateQueryWithoutArguments(t *testing.T) {
+	type repo struct {
+		ID string `json:"id"`
+	}
+	got, err := generateQuery(QUERY, "repoList", []repo{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "query repoList { repoList { id } }"; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestMissingGraphQLPayloadIsAnError(t *testing.T) {
+	for _, body := range []string{`{"data":{}}`, `{"data":{"repoList":null}}`} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(body))
+		}))
+		var payload []struct {
+			ID string `json:"id"`
+		}
+		err := NewClient(server.URL, "").Query("repoList", &payload, nil)
+		server.Close()
+		if err == nil {
+			t.Fatalf("accepted missing payload: %s", body)
 		}
 	}
 }

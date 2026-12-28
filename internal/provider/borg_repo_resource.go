@@ -450,17 +450,27 @@ func (r *BorgRepoResource) Read(
 	}
 
 	var payload BorgReposPayload
-	args := gql.Arguments{"name": gql.Optional(data.Name.ValueString())}
+	// A stored repository ID is authoritative even if its display name changes.
+	// Only legacy name-based imports use the name filter.
+	args := gql.Arguments{}
+	byID := !data.Id.IsNull() && !data.Id.IsUnknown() && data.Id.ValueString() != ""
+	if !byID {
+		args["name"] = gql.Optional(data.Name.ValueString())
+	}
 	if err := r.client.Query("repoList", &payload, args); err != nil {
 		resp.Diagnostics.AddError("Failed to read borg repo", err.Error())
 		return
 	}
 
 	var repo *BorgRepoPayload
-	for _, item := range payload {
-		if item.Name == data.Name.ValueString() {
-			repo = &item
-			break
+	for i := range payload {
+		item := &payload[i]
+		if (byID && item.Id == data.Id.ValueString()) || (!byID && item.Name == data.Name.ValueString()) {
+			if repo != nil {
+				resp.Diagnostics.AddError("Ambiguous borg repo identity", "More than one repository matches the stored ID or import name.")
+				return
+			}
+			repo = item
 		}
 	}
 	if repo == nil {

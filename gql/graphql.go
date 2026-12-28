@@ -201,6 +201,9 @@ func generateQuery(operation OperationType,
 		arguments = append(arguments, fmt.Sprintf("%s: $%s", name, name))
 	}
 	fields := generateFields(schema)
+	if len(args) == 0 {
+		return fmt.Sprintf("%s %s { %s { %s } }", operation, name, name, fields), nil
+	}
 
 	return fmt.Sprintf("%s %s(%s) { %s(%s) { %s } }",
 		operation,
@@ -266,8 +269,8 @@ func Execute(client *http.Client,
 	}
 
 	payload, ok := wrapper.Data[name]
-	if !ok {
-		return nil
+	if !ok || bytes.Equal(bytes.TrimSpace(payload), []byte("null")) {
+		return fmt.Errorf("GraphQL response missing payload for %s", name)
 	}
 
 	if err := json.Unmarshal(payload, schema); err != nil {

@@ -142,7 +142,9 @@ func (m *mockBorgBase) handle(w http.ResponseWriter, r *http.Request) {
 	op := strings.Fields(strings.TrimPrefix(strings.TrimPrefix(header, "query "), "mutation "))[0]
 	op = strings.SplitN(op, "(", 2)[0]
 	rest := req.Query[open+1:]
-	field := strings.SplitN(strings.TrimSpace(rest), "(", 2)[0]
+	field := strings.FieldsFunc(strings.TrimSpace(rest), func(r rune) bool {
+		return r == '(' || r == ' ' || r == '{'
+	})[0]
 	selection := rest[strings.LastIndex(rest, "(")+1:]
 	selection = selection[strings.Index(selection, "{")+1:]
 	var bad []string
@@ -461,5 +463,41 @@ func TestHasChange(t *testing.T) {
 		if got := hasChange(tc.plan, tc.state, tc.hasState); got != tc.want {
 			t.Errorf("%s: got %v want %v", name, got, tc.want)
 		}
+	}
+}
+
+func TestReadKeepsStoredRepositoryIDAfterRename(t *testing.T) {
+	mock := newMock(t)
+	other := fixtureRepo()
+	other["id"] = "other-id"
+	mock.repos[0]["name"] = "renamed"
+	mock.repos = append(mock.repos, other)
+	r := &BorgRepoResource{client: mock.client()}
+	sr := repoSchema(t, r)
+	state := stateFrom(t, sr, existingModel(t))
+	resp := resource.ReadResponse{State: state}
+	r.Read(context.Background(), resource.ReadRequest{State: state}, &resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatal(resp.Diagnostics)
+	}
+	var got BorgRepoModel
+	resp.State.Get(context.Background(), &got)
+	if got.Id.ValueString() != "abc123" || got.Name.ValueString() != "renamed" {
+		t.Fatalf("read adopted the wrong repository: %+v", got)
+	}
+}
+
+func TestReadRejectsAmbiguousImportName(t *testing.T) {
+	mock := newMock(t)
+	other := fixtureRepo()
+	other["id"] = "other-id"
+	mock.repos = append(mock.repos, other)
+	r := &BorgRepoResource{client: mock.client()}
+	sr := repoSchema(t, r)
+	state := stateFrom(t, sr, withName("backup"))
+	resp := resource.ReadResponse{State: state}
+	r.Read(context.Background(), resource.ReadRequest{State: state}, &resp)
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("ambiguous repository name accepted")
 	}
 }

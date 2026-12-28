@@ -223,10 +223,13 @@ func (d *BorgRepoDataSource) Read(
 	}
 
 	var repo *BorgRepoPayload
-	for _, item := range payload {
-		if item.Name == data.Name.ValueString() {
-			repo = &item
-			break
+	for i := range payload {
+		if payload[i].Name == data.Name.ValueString() {
+			if repo != nil {
+				resp.Diagnostics.AddError("Ambiguous borg repo name", data.Name.String())
+				return
+			}
+			repo = &payload[i]
 		}
 	}
 	if repo == nil {
