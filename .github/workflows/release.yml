@@ -32,18 +32,11 @@ jobs:
         run: go test ./...
         env:
           TF_ACC: ''
-      - name: Import release signing key
-        id: gpg
-        uses: crazy-max/ghaction-import-gpg@e89d40939c28e39f97cf32126055eeae86ba74ec # v6
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - name: Publish signed provider packages
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
-        with:
-          distribution: goreleaser
-          version: v2.20.7
-          args: release --clean
+      - name: Build provider package
+        run: make package VERSION="${GITHUB_REF_NAME#v}"
+      - name: Publish versioned package and checksum
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*.zip dist/*.zip.sha256

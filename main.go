@@ -16,8 +16,7 @@ import (
 //go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
 
 var (
-	// these will be set by the goreleaser configuration
-	// to appropriate values for the compiled binary
+	// Set by the package build.
 	version string = "dev"
 )
 
@@ -33,7 +32,7 @@ func main() {
 	flag.Parse()
 
 	opts := providerserver.ServeOpts{
-		Address: "registry.opentofu.org/ghjklw/borgbase",
+		Address: "github.com/ghjklw/borgbase",
 		Debug:   debug,
 	}
 

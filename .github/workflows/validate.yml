@@ -24,11 +24,38 @@ jobs:
           cache: true
       - run: go test ./...
       - run: go build ./...
-      - name: Validate release packaging
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+      - name: Build provider package
+        run: make package
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          distribution: goreleaser
-          version: v2.20.7
-          args: check
-        env:
-          GPG_FINGERPRINT: '0000000000000000000000000000000000000000'
+          tofu_version: '1.13.2'
+          tofu_wrapper: false
+      - name: Verify native mirror installation without registry access
+        run: |
+          set -euo pipefail
+          mirror="$RUNNER_TEMP/providers"
+          work="$RUNNER_TEMP/provider-test"
+          mkdir -p "$mirror/github.com/ghjklw/borgbase" "$work"
+          (cd dist && sha256sum -c *.zip.sha256)
+          cp dist/*.zip "$mirror/github.com/ghjklw/borgbase/"
+          cat > "$work/tofurc" <<EOF
+          provider_installation {
+            filesystem_mirror {
+              path = "$mirror"
+            }
+          }
+          EOF
+          cat > "$work/main.tf" <<'EOF'
+          terraform {
+            required_providers {
+              borgbase = {
+                source = "github.com/ghjklw/borgbase"
+                version = "= 0.0.0"
+              }
+            }
+          }
+          EOF
+          export TF_CLI_CONFIG_FILE="$work/tofurc"
+          tofu -chdir="$work" providers lock -fs-mirror="$mirror" -platform=linux_amd64
+          tofu -chdir="$work" init -backend=false -lockfile=readonly
+          tofu -chdir="$work" providers schema -json > /dev/null
