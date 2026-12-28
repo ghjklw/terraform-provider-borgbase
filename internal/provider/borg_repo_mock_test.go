@@ -173,7 +173,8 @@ func (m *mockBorgBase) handle(w http.ResponseWriter, r *http.Request) {
 
 	switch field {
 	case "repoList":
-		var out []map[string]interface{}
+		// An empty result is a valid list, not a null GraphQL payload.
+		out := make([]map[string]interface{}, 0)
 		for _, repo := range m.repos {
 			if n, ok := vars["name"].(string); !ok || n == repo["name"] {
 				out = append(out, repo)

@@ -89,7 +89,8 @@ func (m *mockSshBorgBase) handle(w http.ResponseWriter, r *http.Request) {
 	m.vars = append(m.vars, req.Variables)
 	switch field {
 	case "sshList":
-		var out []map[string]interface{}
+		// An empty result is a valid list, not a null GraphQL payload.
+		out := make([]map[string]interface{}, 0)
 		for _, k := range m.keys {
 			if n, ok := req.Variables["name"].(string); !ok || n == k["name"] {
 				out = append(out, k)

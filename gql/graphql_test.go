@@ -56,3 +56,19 @@ func TestMissingGraphQLPayloadIsAnError(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyGraphQLListIsValid(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"repoList":[]}}`))
+	}))
+	defer server.Close()
+	var payload []struct {
+		ID string `json:"id"`
+	}
+	if err := NewClient(server.URL, "").Query("repoList", &payload, nil); err != nil {
+		t.Fatal(err)
+	}
+	if payload == nil || len(payload) != 0 {
+		t.Fatalf("expected an empty list, got %#v", payload)
+	}
+}
