@@ -24,3 +24,11 @@ jobs:
           cache: true
       - run: go test ./...
       - run: go build ./...
+      - name: Validate release packaging
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+        with:
+          distribution: goreleaser
+          version: v2.20.7
+          args: check
+        env:
+          GPG_FINGERPRINT: '0000000000000000000000000000000000000000'
