@@ -19,8 +19,8 @@ var (
 )
 
 type request struct {
-	Query     string `json:"query"`
-	Variables string `json:"variables"`
+	Query     string                 `json:"query"`
+	Variables map[string]interface{} `json:"variables"`
 }
 
 type response struct {
@@ -219,13 +219,7 @@ func Execute(client *http.Client,
 		_args[key] = arg.Value()
 	}
 
-	variables, err := json.Marshal(_args)
-	if err != nil {
-		return fmt.Errorf("failed to marshal graphql arguments: %w", err)
-	}
-
-	data, err := json.Marshal(&request{
-		Query: query, Variables: string(variables)})
+	data, err := json.Marshal(&request{Query: query, Variables: _args})
 	if err != nil {
 		return fmt.Errorf("failed to marshal graphql query: %w", err)
 	}
@@ -247,7 +241,7 @@ func Execute(client *http.Client,
 	}
 	defer res.Body.Close()
 
-	if res.StatusCode >= http.StatusInternalServerError {
+	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("expected status 200, got %d: %s", res.StatusCode, body)
 	}
 
