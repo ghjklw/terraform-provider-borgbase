@@ -93,6 +93,14 @@ $ make testacc
 
 To build the docs after changing one of the examples, run `make docs`.
 
+## Local mirror packages (no registry registration)
+
+The Validate workflow builds and verifies a Linux AMD64 provider ZIP with OpenTofu 1.13.2. A successful main run retains the package, its exact source commit, SHA-256 checksum and a native OpenTofu lock entry as an Actions artifact. PR runs test the same installation without publishing a package. No signing key or BorgBase API token is needed.
+
+Use the artifact from a reviewed main commit, verify its ZIP against `SHA256SUMS`, and install the `mirror/` tree at the chosen local mirror location. Configure `filesystem_mirror` for `registry.opentofu.org/ghjklw/borgbase` and exclude that address from `direct` installation. Pin version `0.2.0` and commit the generated lock entry. Do not use `dev_overrides`, which bypasses normal provider checksum verification. Existing states require an explicitly reviewed `tofu state replace-provider` migration from `registry.opentofu.org/gjabell/borgbase` before any apply.
+
+The Actions artifact is an interim distribution mechanism (90-day retention), not a provider registry or a permanent release. Keep the exact verified ZIP in the consumer's controlled provider mirror; a later build with different bytes must not silently replace a locked package.
+
 ## Releases
 
 Publish a new immutable semantic version from reviewed main (first release: `v0.2.0`). The tag-triggered release workflow runs offline tests, then uses the existing GoReleaser configuration to publish provider ZIPs, the protocol manifest and GPG-signed SHA256 checksums. No BorgBase API token is needed.
